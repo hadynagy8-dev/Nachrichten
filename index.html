@@ -34,6 +34,12 @@ body.dark .tr{background:#2a2413;color:#e8eaf0}
 .syn{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;font-size:1.1rem}.syn span{background:var(--hl);border-radius:999px;padding:2px 12px}
 .conj{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.92rem;margin-top:4px}.conj span{white-space:nowrap}
 #pop .in{max-height:60vh;overflow:auto}
+.fc{cursor:pointer;min-height:240px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:10px}
+.fc .big{font-size:1.7rem;font-weight:700}
+.fc .side{color:var(--mut);font-size:.8rem}
+.fc .exs{font-size:.98rem;text-align:left}
+.fc .exs div{margin:3px 0}
+.fc .mne{background:var(--hl);border-radius:10px;padding:8px 12px;font-size:.92rem;text-align:left;color:#1d2433}
 footer{text-align:center;color:var(--mut);font-size:.78rem;padding:16px}
 </style></head><body>
 <header><h1>📰 Nachrichten mit Übersetzung</h1><button class="btn" id="th">🌙</button></header>
@@ -45,7 +51,8 @@ footer{text-align:center;color:var(--mut);font-size:.78rem;padding:16px}
 const $=s=>document.querySelector(s);
 const ls={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let DATA=[],cur=null,tab=1;
-const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const q=s=>(s||'').replace(/[\u201e\u201c\u201d\u00ab\u00bb]/g,'"').replace(/[\u201a\u2018\u2019\u2039\u203a]/g,"'");
+const esc=s=>q(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const mem={};
 async function tr(q,to){const k=to+'|'+q;if(mem[k])return mem[k];const c=ls.get('tr',{});if(c[k]){mem[k]=c[k];return c[k]}
  const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(q)+'&langpair=de|'+to);const j=await r.json();
@@ -54,17 +61,60 @@ function speak(t){if(!('speechSynthesis'in window))return;speechSynthesis.cancel
 const saved=()=>ls.get('saved',{});
 function setN(){$('#n').textContent=Object.keys(saved()).length}
 function when(s){try{return new Date(s).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})}catch(e){return s}}
-function words(t){return esc(t).replace(/[A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß\-]*/g,w=>`<span class="wd">${w}</span>`)}
+function words(t){return esc(t).replace(/(&[a-z]+;)|([A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß\-]*)/g,(m,e,w)=>e?m:`<span class="wd">${w}</span>`)}
 function list(){cur=null;$('#m').innerHTML=DATA.map((o,i)=>`<a class="card" href="#/${i}"><div class="top">${esc(o.topline||o.ressort||'')}</div><div class="ttl">${esc(o.title)}</div><div class="meta">${when(o.time)}</div></a>`).join('')||'<p>Lädt …</p>'}
 function art(i){const o=DATA[i];if(!o)return list();cur=o;
  const ps=o.text.split('\n').filter(Boolean);
  $('#m').innerHTML=`<div class="card art"><a class="btn" href="#/">← Zurück</a><div class="top" style="margin-top:8px">${esc(o.topline||'')}</div><h2>${words(o.title)}</h2><div class="meta">${when(o.time)}</div>
  <div class="row"><button class="btn" data-sp="-1">🔊 Alles vorlesen</button><a class="btn p" href="${esc(o.url)}" target="_blank" rel="noopener">Original</a></div>
  ${ps.map((p,j)=>p.startsWith('## ')?`<h3>${words(p.slice(3))}</h3>`:`<div data-p="${j}"><p>${words(p)}</p><div class="row"><button class="btn" data-sp="${j}">🔊</button><button class="btn" data-tp="${j}">Übersetzen EN/AR</button></div></div>`).join('')}</div>`;window.scrollTo(0,0)}
-function saves(){const s=saved(),k=Object.keys(s);$('#m').innerHTML=k.length?k.map(w=>`<div class="card"><div class="sw"><div><b>${esc(w)}</b>${s[w].g?`<div class="meta">${esc(s[w].g)}</div>`:''}${s[w].de?`<div>${esc(s[w].de)}</div>`:''}<div>${esc(s[w].en||'')}</div><div class="ar">${esc(s[w].ar||'')}</div></div><div><button class="btn" data-sp2="${esc(w)}">🔊</button> <button class="btn" data-del="${esc(w)}">✕</button></div></div></div>`).join(''):'<p class="meta">Tippe in einem Artikel auf ein Wort, um es zu übersetzen und zu speichern.</p>'}
+function saves(){const s=saved(),k=Object.keys(s);$('#m').innerHTML=k.length?`<div class="row"><button class="btn p" id="fc">\ud83c\udccf Karteikarten lernen (${k.length})</button></div>`+k.map(w=>`<div class="card"><div class="sw"><div><b>${esc(w)}</b>${s[w].g?`<div class="meta">${esc(s[w].g)}</div>`:''}${s[w].de?`<div>${esc(s[w].de)}</div>`:''}<div>${esc(s[w].en||'')}</div><div class="ar">${esc(s[w].ar||'')}</div></div><div><button class="btn" data-sp2="${esc(w)}">🔊</button> <button class="btn" data-del="${esc(w)}">✕</button></div></div></div>`).join(''):'<p class="meta">Tippe in einem Artikel auf ein Wort, um es zu übersetzen und zu speichern.</p>'}
+function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;const p=[...Array(n+1).keys()];for(let i=1;i<=m;i++){let pv=p[0];p[0]=i;for(let j=1;j<=n;j++){const t=p[j];p[j]=Math.min(p[j]+1,p[j-1]+1,pv+(a[i-1]!==b[j-1]));pv=t}}return p[n]}
+function mne(d,en){const out=[];const L=d.lemma;
+ if(en){const c=cog(L,en);if(c)out.push(`"${L}" und englisch "${c}" klingen fast gleich.`)}
+ if(d.art){const rules=[[/(ung|heit|keit|schaft|ion|t\u00e4t|ik|ur|erei)$/i,'die'],[/(chen|lein|um|ment|ma|tum)$/i,'das'],[/(or|ling|ig|ismus)$/i,'der'],[/er$/i,'der']];
+  for(const[r,a]of rules){const m=L.match(r);if(m&&d.art===a){out.push(`W\u00f6rter auf -${m[1].toLowerCase()} sind fast immer ${a}.`);break}}
+  if(d.art==='die (Pl.)')out.push(`Es gibt nur den Plural: die ${L}.`)
+  else if(d.pl)out.push(`Merke Artikel und Plural zusammen: ${d.art} ${L} \u2192 die ${d.pl}.`)}
+ if(d.verb){const pf=(L.match(/^(ab|an|auf|aus|bei|ein|fest|her|hin|los|mit|nach|vor|weg|weiter|zu|zur\u00fcck|zusammen)/)||[])[0];
+  if(pf&&L.length>pf.length+3)out.push(`Trennbares Verb: ${pf} wandert ans Satzende.`)
+  else if(d.p2)out.push(`Perfekt merken: ${d.p2}.`)}
+ if(!out.length)out.push(`Sage "${L}" dreimal laut und baue einen eigenen Satz damit.`)
+ return out.slice(0,2).join(' ')}
+function cog(a,b){a=(a||'').toLowerCase();b=(b||'').toLowerCase().replace(/^(der|die|das|the|a|an|to) /,'').split(/[ ,;(]/)[0];if(!a||!b||b.length<3)return'';let i=0;while(i<Math.min(a.length,b.length)&&a[i]===b[i])i++;if(i>=3)return b;
+ return a.length>=4&&a[0]===b[0]&&lev(a,b)<=2?b:''}
+function bsp(d){const o=(d.ex||[]).slice();const g=genBsp(d);
+ if(g&&!o.includes(g)&&(o.length<2||o.some(x=>x.length>70)))o.push(g)
+ if(!o.length)o.push('Das Wort "'+d.lemma+'" ist neu f\u00fcr mich.')
+ return o.slice(0,3)}
+function genBsp(d){const L=d.lemma;
+ if(d.art)return `Das ist ${d.art} ${L}.`
+ if(d.verb){const f=d.verb['Pr\u00e4sens_ich'];return f?`Ich ${f} jeden Tag.`:`Wir ${L} oft.`}
+ if(d.pos==='Adjektiv')return `Das ist sehr ${L}.`
+ return ''}
+let FC=null;
+function fcStart(){const k=Object.keys(saved());if(!k.length)return;
+ const d=k.slice();for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}
+ FC={d,i:0,f:false};fcDraw()}
+function fcDraw(){const w=FC.d[FC.i],s=saved()[w]||{};
+ $('#m').innerHTML=`<div class="card fc" id="fcard"><div class="side">Karte ${FC.i+1} / ${FC.d.length} \u00b7 tippen zum Umdrehen</div>
+ <div class="big">${esc(w)}</div>${s.g?`<div class="meta">${esc(s.g)}</div>`:''}<div id="fcback" hidden style="display:flex;flex-direction:column;gap:10px;align-items:center;width:100%"></div></div>
+ <div class="row"><button class="btn" id="fcx">\u2715 Ende</button><button class="btn" id="fcr">\ud83d\udd01 Nochmal</button><button class="btn p" id="fcn">\u2713 Weiter</button></div>`;
+ window.scrollTo(0,0);
+ $('#fcard').onclick=e=>{if(e.target.closest('.wd'))return;fcFlip()};
+ $('#fcx').onclick=()=>{FC=null;saves()};
+ $('#fcn').onclick=()=>{FC.i=(FC.i+1)%FC.d.length;FC.f=false;fcDraw()};
+ $('#fcr').onclick=()=>{FC.d.push(FC.d.splice(FC.i,1)[0]);FC.f=false;fcDraw()}}
+function fcFlip(){FC.f=!FC.f;const b=$('#fcback');if(!FC.f){b.hidden=true;return}
+ b.hidden=false;const w=FC.d[FC.i],s=saved()[w]||{};
+ b.innerHTML=`<div style="font-size:1.3rem;font-weight:600">${esc(s.en||'')}</div>${s.ar?`<div class="ar">${esc(s.ar)}</div>`:''}<div class="exs meta">S\u00e4tze und Eselsbr\u00fccke laden \u2026</div>`;
+ dict(w).then(d=>{if(!FC||FC.d[FC.i]!==w||!FC.f)return;const ex=b.querySelector('.exs');
+  if(ex){const ss=bsp(d);ex.className='exs';ex.innerHTML=ss.length?ss.map(x=>`<div>\u2022 ${words(x)}</div>`).join(''):''}
+  b.insertAdjacentHTML('beforeend',`<div class="mne">\ud83d\udca1 ${esc(mne(d,s.en||''))}</div>`)}).catch(()=>{const ex=b.querySelector('.exs');if(ex)ex.textContent='W\u00f6rterbuch gerade nicht verf\u00fcgbar (offline?).'})}
 function route(){const m=location.hash.match(/^#\/(\d+)$/);if(tab==2)return saves();m?art(+m[1]):list()}
 const WK='https://de.wiktionary.org/w/api.php';
 const clean=s=>s.replace(/<ref[^>]*\/>/g,'').replace(/<ref[^>]*>[\s\S]*?<\/ref>/g,'').replace(/\{\{[^{}]*\}\}/g,'').replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g,'$1').replace(/'{2,}/g,'').replace(/\s+/g,' ').trim();
+const sc=x=>x.length+x.split(',').length*15+(/[\u201e\u201c\u00ab\u00bb"]/.test(x)?1000:0)+(x.length>110?500:0);
 async function wk(titles){const u=WK+'?action=query&prop=revisions&rvprop=content&rvslots=main&format=json&formatversion=2&redirects=1&origin=*&titles='+encodeURIComponent(titles.join('|'));
  const rs=await fetch(u);const j=JSON.parse(await rs.text());const out={};const rd={};((j.query&&j.query.redirects)||[]).forEach(r=>rd[r.to]=r.from);
  ((j.query&&j.query.pages)||[]).forEach(p=>{if(p.missing||!p.revisions)return;const t=p.revisions[0].slots.main.content;const m=t.match(/\(\{\{Sprache\|Deutsch\}\}\)[\s\S]*?(?=\n== [^=]|$)/);if(!m)return;out[rd[p.title]||p.title]=m[0];out[p.title]=m[0]});return out}
@@ -87,6 +137,9 @@ async function lookup(w){
   o.p2=v['Partizip II']?(hv?hv+' ':'')+v['Partizip II']:'';
   o.conj=v['Präsens_ich']?[['ich',v['Präsens_ich']],['du',v['Präsens_du']],['er/sie/es',v['Präsens_er, sie, es']],['wir',title],['ihr',v['Präsens_er, sie, es']&&(v['Präsens_er, sie, es'])],['sie/Sie',title]]:[];
   o.pret=v['Präteritum_ich']}
+ const bx=t.match(/\{\{Beispiele\}\}([\s\S]*?)(?=\n\{\{|$)/);
+ if(bx){o.ex=[];(bx[1].match(/^:[^:\n][^\n]*/gm)||[]).forEach(l=>{const x=clean(l.replace(/^:\s*(\[\d+\])?\s*/,'')).replace(/^[\u201e\u201c\u201d\u00ab\u00bb"'\s]+/,'').replace(/[\u201e\u201c\u201d\u00ab\u00bb"'\s]+$/,'');if(x.length>8&&x.length<200&&!o.ex.includes(x))o.ex.push(x)});
+  o.ex=o.ex.sort((a,b)=>sc(a)-sc(b)).slice(0,2)}
  const bm=t.match(/\{\{Bedeutungen\}\}[\s\S]*?\n:\[1\]([^\n]*)/);if(bm)o.mean=clean(bm[1]);
  try{const j=await(await fetch('https://www.openthesaurus.de/synonyme/search?format=application/json&q='+encodeURIComponent(o.lemma))).json();
   const seen=new Set([o.lemma.toLowerCase()]);
@@ -96,8 +149,8 @@ async function lookup(w){
  if(!o.syn.length){const sm=t.match(/\{\{Synonyme\}\}([\s\S]*?)(?=\n\{\{|$)/);if(sm){clean(sm[1].replace(/\n/g,', ').replace(/:\[[^\]]*\]/g,'')).split(',').map(x=>x.trim()).filter(x=>x&&x.length<25&&!/:/.test(x)).slice(0,6).forEach(x=>o.syn.push(x))}}
  return o}
 const dcache={};
-async function dict(w){const k=w;if(dcache[k])return dcache[k];const c=ls.get('dx2',{});if(c[k]){dcache[k]=c[k];return c[k]}
- const o=await lookup(w);if(o.syn.length||o.art||o.verb||o.mean){c[k]=o;const ks=Object.keys(c);if(ks.length>600)delete c[ks[0]];ls.set('dx2',c)}dcache[k]=o;return o}
+async function dict(w){const k=w;if(dcache[k])return dcache[k];const c=ls.get('dx3',{});if(c[k]){dcache[k]=c[k];return c[k]}
+ const o=await lookup(w);if(o.syn.length||o.art||o.verb||o.mean){c[k]=o;const ks=Object.keys(c);if(ks.length>600)delete c[ks[0]];ls.set('dx3',c)}dcache[k]=o;return o}
 function gram(d){let h='';
  if(d.art)h+=`<b class="g">${esc(d.art)} ${esc(d.lemma)}</b>`+(d.pl?` <span class="meta">· Pl. ${esc(d.pl)}</span>`:'');
  else if(d.verb)h+=`<b class="g">${esc(d.lemma)}</b>`;
@@ -124,6 +177,7 @@ document.addEventListener('click',e=>{const t=e.target;if(t.classList&&t.classLi
 document.addEventListener('click',async e=>{const t=e.target;
  if(t.classList.contains('wd')){document.querySelectorAll('.wd.sel').forEach(x=>x.classList.remove('sel'));t.classList.add('sel');pop(t.textContent);return}
  if(t.dataset.sp!==undefined){const ps=cur.text.split('\n').filter(x=>x&&!x.startsWith('## '));speak(t.dataset.sp==='-1'?cur.title+'. '+ps.join(' '):cur.text.split('\n')[+t.dataset.sp])}
+ if(t.id==='fc'){fcStart();return}
  if(t.dataset.sp2)speak(t.dataset.sp2);
  if(t.dataset.del){const s=saved();delete s[t.dataset.del];ls.set('saved',s);setN();saves()}
  if(t.dataset.tp){const p=cur.text.split('\n')[+t.dataset.tp];const box=t.closest('[data-p]');if(box.querySelector('.tr')){box.querySelector('.tr').remove();return}
