@@ -23,18 +23,24 @@ a.card{display:block;color:inherit;text-decoration:none}
 .wd{cursor:pointer;border-bottom:1px dotted #aaa}.wd:hover,.wd.sel{background:var(--hl)}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
 #pop{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:2px solid var(--acc);padding:12px 16px 16px;box-shadow:0 -4px 16px #0004;display:none;z-index:10}
-#pop .in{max-width:760px;margin:0 auto}#pop b{font-size:1.3rem}
+#pop .in{max-width:760px;margin:0 auto}
 .ar{direction:rtl;font-size:1.1rem}
 .tr{background:#fffbe6;border-radius:10px;padding:8px 10px;margin:4px 0 10px;font-size:.95rem;color:#1d2433}
 body.dark .tr{background:#2a2413;color:#e8eaf0}
 .sw{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+#pop b.w{font-size:1.3rem}#pop b.g{font-size:1.15rem;color:var(--acc)}
+.tabs{display:flex;gap:6px;margin:8px 0}.tb{border:1px solid var(--bd);background:var(--card);color:var(--ink);border-radius:999px;padding:5px 14px;font-size:.9rem;cursor:pointer}.tb.on{background:var(--navy);color:#fff}
+.pane{min-height:40px;font-size:1.05rem}.pane[hidden]{display:none}
+.syn{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;font-size:1.1rem}.syn span{background:var(--hl);border-radius:999px;padding:2px 12px}
+.conj{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.92rem;margin-top:4px}.conj span{white-space:nowrap}
+#pop .in{max-height:60vh;overflow:auto}
 footer{text-align:center;color:var(--mut);font-size:.78rem;padding:16px}
 </style></head><body>
 <header><h1>📰 Nachrichten mit Übersetzung</h1><button class="btn" id="th">🌙</button></header>
 <nav><button id="t1" class="on">Nachrichten</button><button id="t2">Meine Wörter (<span id="n">0</span>)</button></nav>
 <main id="m"></main>
 <div id="pop"><div class="in"></div></div>
-<footer>Quelle: tagesschau.de (ARD-aktuell). Übersetzungen automatisch (MyMemory), können falsch sein. Gespeicherte Wörter bleiben nur auf diesem Gerät.</footer>
+<footer>Quelle: tagesschau.de (ARD-aktuell). Synonyme: OpenThesaurus, Grammatik: Wiktionary, Übersetzungen automatisch (MyMemory), können falsch sein. Gespeicherte Wörter bleiben nur auf diesem Gerät.</footer>
 <script>
 const $=s=>document.querySelector(s);
 const ls={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -55,15 +61,66 @@ function art(i){const o=DATA[i];if(!o)return list();cur=o;
  $('#m').innerHTML=`<div class="card art"><a class="btn" href="#/">← Zurück</a><div class="top" style="margin-top:8px">${esc(o.topline||'')}</div><h2>${words(o.title)}</h2><div class="meta">${when(o.time)}</div>
  <div class="row"><button class="btn" data-sp="-1">🔊 Alles vorlesen</button><a class="btn p" href="${esc(o.url)}" target="_blank" rel="noopener">Original</a></div>
  ${ps.map((p,j)=>p.startsWith('## ')?`<h3>${words(p.slice(3))}</h3>`:`<div data-p="${j}"><p>${words(p)}</p><div class="row"><button class="btn" data-sp="${j}">🔊</button><button class="btn" data-tp="${j}">Übersetzen EN/AR</button></div></div>`).join('')}</div>`;window.scrollTo(0,0)}
-function saves(){const s=saved(),k=Object.keys(s);$('#m').innerHTML=k.length?k.map(w=>`<div class="card"><div class="sw"><div><b>${esc(w)}</b><div>${esc(s[w].en||'')}</div><div class="ar">${esc(s[w].ar||'')}</div></div><div><button class="btn" data-sp2="${esc(w)}">🔊</button> <button class="btn" data-del="${esc(w)}">✕</button></div></div></div>`).join(''):'<p class="meta">Tippe in einem Artikel auf ein Wort, um es zu übersetzen und zu speichern.</p>'}
+function saves(){const s=saved(),k=Object.keys(s);$('#m').innerHTML=k.length?k.map(w=>`<div class="card"><div class="sw"><div><b>${esc(w)}</b>${s[w].g?`<div class="meta">${esc(s[w].g)}</div>`:''}${s[w].de?`<div>${esc(s[w].de)}</div>`:''}<div>${esc(s[w].en||'')}</div><div class="ar">${esc(s[w].ar||'')}</div></div><div><button class="btn" data-sp2="${esc(w)}">🔊</button> <button class="btn" data-del="${esc(w)}">✕</button></div></div></div>`).join(''):'<p class="meta">Tippe in einem Artikel auf ein Wort, um es zu übersetzen und zu speichern.</p>'}
 function route(){const m=location.hash.match(/^#\/(\d+)$/);if(tab==2)return saves();m?art(+m[1]):list()}
+const WK='https://de.wiktionary.org/w/api.php';
+const clean=s=>s.replace(/<ref[^>]*\/>/g,'').replace(/<ref[^>]*>[\s\S]*?<\/ref>/g,'').replace(/\{\{[^{}]*\}\}/g,'').replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g,'$1').replace(/'{2,}/g,'').replace(/\s+/g,' ').trim();
+async function wk(titles){const u=WK+'?action=query&prop=revisions&rvprop=content&rvslots=main&format=json&formatversion=2&redirects=1&origin=*&titles='+encodeURIComponent(titles.join('|'));
+ const rs=await fetch(u);const j=JSON.parse(await rs.text());const out={};const rd={};((j.query&&j.query.redirects)||[]).forEach(r=>rd[r.to]=r.from);
+ ((j.query&&j.query.pages)||[]).forEach(p=>{if(p.missing||!p.revisions)return;const t=p.revisions[0].slots.main.content;const m=t.match(/\(\{\{Sprache\|Deutsch\}\}\)[\s\S]*?(?=\n== [^=]|$)/);if(!m)return;out[rd[p.title]||p.title]=m[0];out[p.title]=m[0]});return out}
+function pick(pages,w){const lo=w.toLowerCase(),cap=w[0].toUpperCase()+w.slice(1).toLowerCase();const order=[w,lo,cap];for(const k of order)if(pages[k])return[k,pages[k]];return null}
+function field(t,k){const m=t.match(new RegExp('\\|'+k+'=([^\\n|]*)'));return m?clean(m[1]):''}
+async function lookup(w){
+ let r=pick(await wk([...new Set([w,w.toLowerCase(),w[0].toUpperCase()+w.slice(1).toLowerCase()])]),w);
+ if(!r)return{lemma:w,syn:[],mean:''};
+ let [title,t]=r;
+ const pos=(t.match(/Wortart\|([^|}]+)\|Deutsch/)||[])[1]||'';
+ if(/Deklinierte Form|Konjugierte Form|Partizip|Komparativ|Superlativ|Steigerung/.test(pos)||!/Substantiv|Verb|Adjektiv|Adverb/.test(pos)){
+  const g=t.match(/\{\{Grundformverweis[^|}]*\|([^}|]+)/)||t.match(/'''\[\[([^\]|#]+)/);
+  if(g&&g[1]!==title){const r2=pick(await wk([g[1]]),g[1]);if(r2){title=r2[0];t=r2[1];}}}
+ const pos2=(t.match(/Wortart\|([^|}]+)\|Deutsch/)||[])[1]||'';
+ const o={lemma:title,pos:pos2,syn:[],mean:''};
+ if(pos2==='Substantiv'){const ge=field(t,'Genus')||field(t,'Genus 1');o.art={m:'der',f:'die',n:'das'}[ge]||'';o.pl=field(t,'Nominativ Plural');
+  if(!o.art)o.art='die (Pl.)'}
+ if(pos2==='Verb'){const v={};['Präsens_ich','Präsens_du','Präsens_er, sie, es','Präteritum_ich','Partizip II','Hilfsverb'].forEach(k=>v[k]=field(t,k));o.verb=v;
+  const hv=v['Hilfsverb']==='sein'?'ist':v['Hilfsverb']==='haben'?'hat':v['Hilfsverb'];
+  o.p2=v['Partizip II']?(hv?hv+' ':'')+v['Partizip II']:'';
+  o.conj=v['Präsens_ich']?[['ich',v['Präsens_ich']],['du',v['Präsens_du']],['er/sie/es',v['Präsens_er, sie, es']],['wir',title],['ihr',v['Präsens_er, sie, es']&&(v['Präsens_er, sie, es'])],['sie/Sie',title]]:[];
+  o.pret=v['Präteritum_ich']}
+ const bm=t.match(/\{\{Bedeutungen\}\}[\s\S]*?\n:\[1\]([^\n]*)/);if(bm)o.mean=clean(bm[1]);
+ try{const j=await(await fetch('https://www.openthesaurus.de/synonyme/search?format=application/json&q='+encodeURIComponent(o.lemma))).json();
+  const seen=new Set([o.lemma.toLowerCase()]);
+  let ss=0;for(const s of (j.synsets||[]).filter(s=>!(s.categories&&s.categories.length)).slice(0,4)){let per=0;for(const x of s.terms){if(per>=3||o.syn.length>=6)break;let term=x.term.trim();const tg=term.match(/\(([^)]*)\)\s*$/);if(tg){if(!/^(Adverb|Adjektiv|Substantiv|Verb)$/.test(tg[1]))continue;term=term.replace(/\s*\([^)]*\)\s*$/,'')}
+   if(!term||/[(.!]/.test(term)||/\s/.test(term)||term.length>16||seen.has(term.toLowerCase()))continue;seen.add(term.toLowerCase());o.syn.push(term);per++}}
+ }catch(e){}
+ if(!o.syn.length){const sm=t.match(/\{\{Synonyme\}\}([\s\S]*?)(?=\n\{\{|$)/);if(sm){clean(sm[1].replace(/\n/g,', ').replace(/:\[[^\]]*\]/g,'')).split(',').map(x=>x.trim()).filter(x=>x&&x.length<25&&!/:/.test(x)).slice(0,6).forEach(x=>o.syn.push(x))}}
+ return o}
+const dcache={};
+async function dict(w){const k=w;if(dcache[k])return dcache[k];const c=ls.get('dx2',{});if(c[k]){dcache[k]=c[k];return c[k]}
+ const o=await lookup(w);if(o.syn.length||o.art||o.verb||o.mean){c[k]=o;const ks=Object.keys(c);if(ks.length>600)delete c[ks[0]];ls.set('dx2',c)}dcache[k]=o;return o}
+function gram(d){let h='';
+ if(d.art)h+=`<b class="g">${esc(d.art)} ${esc(d.lemma)}</b>`+(d.pl?` <span class="meta">· Pl. ${esc(d.pl)}</span>`:'');
+ else if(d.verb)h+=`<b class="g">${esc(d.lemma)}</b>`;
+ if(d.verb){const pt=[d.pret?'ich '+d.pret:'',d.p2?'Partizip II: '+d.p2:''].filter(Boolean);
+  h+=`<div class="meta">${pt.map(esc).join(' · ')}</div>`;
+  if(d.conj&&d.conj.length)h+=`<div class="conj">Präsens: ${d.conj.map(([p,f])=>f?`<span>${esc(p)} <b>${esc(f)}</b></span>`:'').join('')}</div>`}
+ return h}
+function deHtml(d){let h=gram(d);
+ if(d.syn.length)h+=`<div class="syn">${d.syn.map(s=>`<span>${esc(s)}</span>`).join('')}</div>`;
+ else if(d.mean)h+=`<div class="de">${esc(d.mean)}</div>`;
+ else h+='<div class="meta">Keine deutschen Synonyme gefunden.</div>';
+ return h}
 async function pop(w){const p=$('#pop');p.style.display='block';const box=p.firstElementChild;
- box.innerHTML=`<b>${esc(w)}</b> <button class="btn" id="ps">🔊</button> <button class="btn" id="pc">✕</button><div id="pt" class="meta">…</div>`;
+ box.innerHTML=`<b class="w">${esc(w)}</b> <button class="btn" id="ps">🔊</button> <button class="btn" id="pc">✕</button>
+ <div class="tabs"><button class="tb on" data-t="de">Deutsch</button><button class="tb" data-t="en">English</button><button class="tb" data-t="ar">العربية</button></div>
+ <div id="pde" class="pane meta">…</div><div id="pen" class="pane meta" hidden>…</div><div id="par" class="pane ar meta" hidden>…</div><div class="row"><button class="btn p" id="sv" disabled>Wort speichern</button></div>`;
  $('#ps').onclick=()=>speak(w);$('#pc').onclick=()=>p.style.display='none';speak(w);
- try{const[en,ar]=await Promise.all([tr(w,'en'),tr(w,'ar')]);if($('#pop b').textContent!==w)return;
-  $('#pt').outerHTML=`<div>${esc(en)}</div><div class="ar">${esc(ar)}</div><div class="row"><button class="btn p" id="sv">Wort speichern</button></div>`;
-  $('#sv').onclick=()=>{const s=saved();s[w]={en,ar};ls.set('saved',s);setN();$('#sv').textContent='✓ gespeichert'}}
- catch(e){$('#pt').textContent='Übersetzung gerade nicht verfügbar (Limit erreicht oder offline).'}}
+ const cur=()=>$('#pop b.w').textContent===w;const S={w};
+ dict(w).then(d=>{if(!cur())return;S.de=d;$('#pde').className='pane';$('#pde').innerHTML=deHtml(d);$('#sv').disabled=false}).catch(()=>{if(cur())$('#pde').textContent='Wörterbuch gerade nicht verfügbar (offline?).'});
+ tr(w,'en').then(t=>{if(!cur())return;S.en=t;$('#pen').className='pane';$('#pen').textContent=t}).catch(()=>{if(cur())$('#pen').textContent='Übersetzung gerade nicht verfügbar.'});
+ tr(w,'ar').then(t=>{if(!cur())return;S.ar=t;$('#par').className='pane ar';$('#par').textContent=t}).catch(()=>{if(cur())$('#par').textContent='الترجمة غير متاحة الآن.'});
+ $('#sv').onclick=()=>{const s=saved();const d=S.de||{};s[w]={en:S.en||'',ar:S.ar||'',de:(d.syn||[]).join(', '),g:d.art?d.art+' '+d.lemma:(d.verb?d.lemma+(d.p2?' · '+d.p2:''):'')};ls.set('saved',s);setN();$('#sv').textContent='✓ gespeichert'}}
+document.addEventListener('click',e=>{const t=e.target;if(t.classList&&t.classList.contains('tb')){document.querySelectorAll('#pop .tb').forEach(x=>x.classList.toggle('on',x===t));['de','en','ar'].forEach(k=>$('#p'+k).hidden=k!==t.dataset.t)}});
 document.addEventListener('click',async e=>{const t=e.target;
  if(t.classList.contains('wd')){document.querySelectorAll('.wd.sel').forEach(x=>x.classList.remove('sel'));t.classList.add('sel');pop(t.textContent);return}
  if(t.dataset.sp!==undefined){const ps=cur.text.split('\n').filter(x=>x&&!x.startsWith('## '));speak(t.dataset.sp==='-1'?cur.title+'. '+ps.join(' '):cur.text.split('\n')[+t.dataset.sp])}
@@ -83,3 +140,4 @@ if('speechSynthesis'in window)speechSynthesis.getVoices();
 fetch('data.json?v='+Date.now()).then(r=>r.json()).then(d=>{DATA=d.items;setN();route()}).catch(()=>$('#m').innerHTML='<p>Fehler beim Laden.</p>');
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
+
