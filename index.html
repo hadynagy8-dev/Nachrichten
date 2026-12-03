@@ -29,7 +29,8 @@ a.card{display:block;color:inherit;text-decoration:none}
 body.dark .tr{background:#2a2413;color:#e8eaf0}
 .sw{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
 #pop b.w{font-size:1.3rem}#pop b.g{font-size:1.15rem;color:var(--acc)}
-.tabs{display:flex;gap:6px;margin:8px 0}.tb{border:1px solid var(--bd);background:var(--card);color:var(--ink);border-radius:999px;padding:5px 14px;font-size:.9rem;cursor:pointer}.tb.on{background:var(--navy);color:#fff}
+.tabs{display:flex;gap:6px;margin:8px 0}.tb,.fb{border:1px solid var(--bd);background:var(--card);color:var(--ink);border-radius:999px;padding:5px 14px;font-size:.9rem;cursor:pointer;white-space:nowrap}.tb.on,.fb.on{background:var(--navy);color:#fff}
+.frow{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px}
 .pane{min-height:40px;font-size:1.05rem}.pane[hidden]{display:none}
 .syn{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;font-size:1.1rem}.syn span{background:var(--hl);border-radius:999px;padding:2px 12px}
 .conj{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.92rem;margin-top:4px}.conj span{white-space:nowrap}
@@ -46,11 +47,13 @@ footer{text-align:center;color:var(--mut);font-size:.78rem;padding:16px}
 <nav><button id="t1" class="on">Nachrichten</button><button id="t2">Meine Wörter (<span id="n">0</span>)</button></nav>
 <main id="m"></main>
 <div id="pop"><div class="in"></div></div>
-<footer>Quelle: tagesschau.de (ARD-aktuell). Synonyme: OpenThesaurus, Grammatik: Wiktionary, Übersetzungen automatisch (MyMemory), können falsch sein. Gespeicherte Wörter bleiben nur auf diesem Gerät.</footer>
+<footer>Quelle: tagesschau.de (ARD-aktuell, inkl. Regionales: NDR, WDR, MDR, rbb, hessenschau, SWR, SR). Synonyme: OpenThesaurus, Grammatik: Wiktionary, Übersetzungen automatisch (MyMemory), können falsch sein. Gespeicherte Wörter bleiben nur auf diesem Gerät.</footer>
 <script>
 const $=s=>document.querySelector(s);
 const ls={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let DATA=[],cur=null,tab=1;
+let DATA=[],cur=null,tab=1,fp='';
+const prov=u=>{try{const h=new URL(u).hostname.replace(/^www\d*\./,'');
+ return({'tagesschau.de':'Tagesschau','ndr.de':'NDR','wdr.de':'WDR','mdr.de':'MDR','rbb24.de':'rbb','hessenschau.de':'hessenschau','swr.de':'SWR','sr.de':'SR','br.de':'BR','sportschau.de':'Sportschau'})[h]||h.replace(/\.(de|com|net|org)$/,'')}catch(e){return'Tagesschau'}};
 const q=s=>(s||'').replace(/[\u201e\u201c\u201d\u00ab\u00bb]/g,'"').replace(/[\u201a\u2018\u2019\u2039\u203a]/g,"'");
 const esc=s=>q(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const mem={};
@@ -62,10 +65,16 @@ const saved=()=>ls.get('saved',{});
 function setN(){$('#n').textContent=Object.keys(saved()).length}
 function when(s){try{return new Date(s).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})}catch(e){return s}}
 function words(t){return esc(t).replace(/(&[a-z]+;)|([A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß\-]*)/g,(m,e,w)=>e?m:`<span class="wd">${w}</span>`)}
-function list(){cur=null;$('#m').innerHTML=DATA.map((o,i)=>`<a class="card" href="#/${i}"><div class="top">${esc(o.topline||o.ressort||'')}</div><div class="ttl">${esc(o.title)}</div><div class="meta">${when(o.time)}</div></a>`).join('')||'<p>Lädt …</p>'}
+function list(){cur=null;
+ const counts={};DATA.forEach(o=>{const p=prov(o.url);counts[p]=(counts[p]||0)+1});
+ if(fp&&!counts[fp])fp='';
+ const ps=Object.keys(counts).sort((a,b)=>a==='Tagesschau'?-1:b==='Tagesschau'?1:counts[b]-counts[a]||a.localeCompare(b));
+ const items=DATA.map((o,i)=>({o,i})).filter(x=>!fp||prov(x.o.url)===fp);
+ $('#m').innerHTML=(DATA.length?`<div class="frow"><button class="fb${fp?'':' on'}" data-f="">Alle (${DATA.length})</button>${ps.map(p=>`<button class="fb${fp===p?' on':''}" data-f="${esc(p)}">${esc(p)} (${counts[p]})</button>`).join('')}</div>`:'')+
+ (items.map(x=>`<a class="card" href="#/${x.i}"><div class="top">${esc(x.o.topline||x.o.ressort||'')}</div><div class="ttl">${esc(x.o.title)}</div><div class="meta">${esc(prov(x.o.url))} · ${when(x.o.time)}</div></a>`).join('')||(DATA.length?'<p class="meta">Keine Artikel von dieser Quelle.</p>':'<p>Lädt …</p>'))}
 function art(i){const o=DATA[i];if(!o)return list();cur=o;
  const ps=o.text.split('\n').filter(Boolean);
- $('#m').innerHTML=`<div class="card art"><a class="btn" href="#/">← Zurück</a><div class="top" style="margin-top:8px">${esc(o.topline||'')}</div><h2>${words(o.title)}</h2><div class="meta">${when(o.time)}</div>
+ $('#m').innerHTML=`<div class="card art"><a class="btn" href="#/">← Zurück</a><div class="top" style="margin-top:8px">${esc(o.topline||'')}</div><h2>${words(o.title)}</h2><div class="meta">${esc(prov(o.url))} · ${when(o.time)}</div>
  <div class="row"><button class="btn" data-sp="-1">🔊 Alles vorlesen</button><a class="btn p" href="${esc(o.url)}" target="_blank" rel="noopener">Original</a></div>
  ${ps.map((p,j)=>p.startsWith('## ')?`<h3>${words(p.slice(3))}</h3>`:`<div data-p="${j}"><p>${words(p)}</p><div class="row"><button class="btn" data-sp="${j}">🔊</button><button class="btn" data-tp="${j}">Übersetzen EN/AR</button></div></div>`).join('')}</div>`;window.scrollTo(0,0)}
 function saves(){const s=saved(),k=Object.keys(s);$('#m').innerHTML=k.length?`<div class="row"><button class="btn p" id="fc">\ud83c\udccf Karteikarten lernen (${k.length})</button></div>`+k.map(w=>`<div class="card"><div class="sw"><div><b>${esc(w)}</b>${s[w].g?`<div class="meta">${esc(s[w].g)}</div>`:''}${s[w].de?`<div>${esc(s[w].de)}</div>`:''}<div>${esc(s[w].en||'')}</div><div class="ar">${esc(s[w].ar||'')}</div></div><div><button class="btn" data-sp2="${esc(w)}">🔊</button> <button class="btn" data-del="${esc(w)}">✕</button></div></div></div>`).join(''):'<p class="meta">Tippe in einem Artikel auf ein Wort, um es zu übersetzen und zu speichern.</p>'}
@@ -176,6 +185,7 @@ async function pop(w){const p=$('#pop');p.style.display='block';const box=p.firs
 document.addEventListener('click',e=>{const t=e.target;if(t.classList&&t.classList.contains('tb')){document.querySelectorAll('#pop .tb').forEach(x=>x.classList.toggle('on',x===t));['de','en','ar'].forEach(k=>$('#p'+k).hidden=k!==t.dataset.t)}});
 document.addEventListener('click',async e=>{const t=e.target;
  if(t.classList.contains('wd')){document.querySelectorAll('.wd.sel').forEach(x=>x.classList.remove('sel'));t.classList.add('sel');pop(t.textContent);return}
+ if(t.dataset.f!==undefined){fp=t.dataset.f;list();return}
  if(t.dataset.sp!==undefined){const ps=cur.text.split('\n').filter(x=>x&&!x.startsWith('## '));speak(t.dataset.sp==='-1'?cur.title+'. '+ps.join(' '):cur.text.split('\n')[+t.dataset.sp])}
  if(t.id==='fc'){fcStart();return}
  if(t.dataset.sp2)speak(t.dataset.sp2);
@@ -194,4 +204,5 @@ if('speechSynthesis'in window)speechSynthesis.getVoices();
 fetch('data.json?v='+Date.now()).then(r=>r.json()).then(d=>{DATA=d.items;setN();route()}).catch(()=>$('#m').innerHTML='<p>Fehler beim Laden.</p>');
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
+
 
