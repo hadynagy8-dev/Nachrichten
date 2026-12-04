@@ -41,19 +41,21 @@ body.dark .tr{background:#2a2413;color:#e8eaf0}
 .fc .exs{font-size:.98rem;text-align:left}
 .fc .exs div{margin:3px 0}
 .fc .mne{background:var(--hl);border-radius:10px;padding:8px 12px;font-size:.92rem;text-align:left;color:#1d2433}
+.note a{color:var(--acc);font-weight:600}
+.note{background:#eef4fb;border:1px solid #cfe0f2;border-radius:10px;padding:8px 12px;font-size:.9rem;margin:10px 0;color:#1d2433}body.dark .note{background:#1b2536;border-color:#2c3750;color:#e8eaf0}
 footer{text-align:center;color:var(--mut);font-size:.78rem;padding:16px}
 </style></head><body>
 <header><h1>📰 Nachrichten mit Übersetzung</h1><button class="btn" id="th">🌙</button></header>
 <nav><button id="t1" class="on">Nachrichten</button><button id="t2">Meine Wörter (<span id="n">0</span>)</button></nav>
 <main id="m"></main>
 <div id="pop"><div class="in"></div></div>
-<footer>Quelle: tagesschau.de (ARD-aktuell, inkl. Regionales: NDR, WDR, MDR, rbb, hessenschau, SWR, SR). Synonyme: OpenThesaurus, Grammatik: Wiktionary, Übersetzungen automatisch (MyMemory), können falsch sein. Gespeicherte Wörter bleiben nur auf diesem Gerät.</footer>
+<footer><div id="st"></div>Quellen: tagesschau.de (ARD-aktuell, inkl. Regionales: NDR, WDR, MDR, rbb, hessenschau, SWR, SR) mit Volltext; DER SPIEGEL, Süddeutsche Zeitung und FAZ.NET über ihre RSS-Feeds mit Überschrift und Vorspann, Volltext nur beim Original. Synonyme: OpenThesaurus, Grammatik: Wiktionary, Übersetzungen automatisch (MyMemory), können falsch sein. Gespeicherte Wörter bleiben nur auf diesem Gerät.</footer>
 <script>
 const $=s=>document.querySelector(s);
 const ls={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let DATA=[],cur=null,tab=1,fp='';
 const prov=u=>{try{const h=new URL(u).hostname.replace(/^www\d*\./,'');
- return({'tagesschau.de':'Tagesschau','ndr.de':'NDR','wdr.de':'WDR','mdr.de':'MDR','rbb24.de':'rbb','hessenschau.de':'hessenschau','swr.de':'SWR','sr.de':'SR','br.de':'BR','sportschau.de':'Sportschau'})[h]||h.replace(/\.(de|com|net|org)$/,'')}catch(e){return'Tagesschau'}};
+ return({'tagesschau.de':'Tagesschau','ndr.de':'NDR','wdr.de':'WDR','mdr.de':'MDR','rbb24.de':'rbb','hessenschau.de':'hessenschau','swr.de':'SWR','sr.de':'SR','br.de':'BR','sportschau.de':'Sportschau','spiegel.de':'Spiegel','sueddeutsche.de':'SZ','faz.net':'FAZ'})[h]||h.replace(/\.(de|com|net|org)$/,'')}catch(e){return'Tagesschau'}};
 const q=s=>(s||'').replace(/[\u201e\u201c\u201d\u00ab\u00bb]/g,'"').replace(/[\u201a\u2018\u2019\u2039\u203a]/g,"'");
 const esc=s=>q(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const mem={};
@@ -70,12 +72,14 @@ function list(){cur=null;
  if(fp&&!counts[fp])fp='';
  const ps=Object.keys(counts).sort((a,b)=>a==='Tagesschau'?-1:b==='Tagesschau'?1:counts[b]-counts[a]||a.localeCompare(b));
  const items=DATA.map((o,i)=>({o,i})).filter(x=>!fp||prov(x.o.url)===fp);
+ const st=$('#st');if(st){const ts=DATA.map(o=>new Date(o.time).getTime()).filter(t=>!isNaN(t));st.textContent=ts.length?'Stand: '+when(new Date(Math.max(...ts)).toISOString()):' '}
  $('#m').innerHTML=(DATA.length?`<div class="frow"><button class="fb${fp?'':' on'}" data-f="">Alle (${DATA.length})</button>${ps.map(p=>`<button class="fb${fp===p?' on':''}" data-f="${esc(p)}">${esc(p)} (${counts[p]})</button>`).join('')}</div>`:'')+
- (items.map(x=>`<a class="card" href="#/${x.i}"><div class="top">${esc(x.o.topline||x.o.ressort||'')}</div><div class="ttl">${esc(x.o.title)}</div><div class="meta">${esc(prov(x.o.url))} · ${when(x.o.time)}</div></a>`).join('')||(DATA.length?'<p class="meta">Keine Artikel von dieser Quelle.</p>':'<p>Lädt …</p>'))}
+ (items.map(x=>`<a class="card" href="#/${x.i}"><div class="top">${esc(x.o.topline||x.o.ressort||'')}</div><div class="ttl">${esc(x.o.title)}</div><div class="meta">${esc(prov(x.o.url))}${x.o.teaser?" · Vorschau":""} · ${when(x.o.time)}</div></a>`).join('')||(DATA.length?'<p class="meta">Keine Artikel von dieser Quelle.</p>':'<p>Lädt …</p>'))}
 function art(i){const o=DATA[i];if(!o)return list();cur=o;
  const ps=o.text.split('\n').filter(Boolean);
  $('#m').innerHTML=`<div class="card art"><a class="btn" href="#/">← Zurück</a><div class="top" style="margin-top:8px">${esc(o.topline||'')}</div><h2>${words(o.title)}</h2><div class="meta">${esc(prov(o.url))} · ${when(o.time)}</div>
  <div class="row"><button class="btn" data-sp="-1">🔊 Alles vorlesen</button><a class="btn p" href="${esc(o.url)}" target="_blank" rel="noopener">Original</a></div>
+ ${o.teaser?`<div class="note">Vorschau von ${esc(prov(o.url))}. Den ganzen Artikel gibt es nur beim Original: <a href="${esc(o.url)}" target="_blank" rel="noopener">bei ${esc(prov(o.url))} weiterlesen</a></div>`:""}
  ${ps.map((p,j)=>p.startsWith('## ')?`<h3>${words(p.slice(3))}</h3>`:`<div data-p="${j}"><p>${words(p)}</p><div class="row"><button class="btn" data-sp="${j}">🔊</button><button class="btn" data-tp="${j}">Übersetzen EN/AR</button></div></div>`).join('')}</div>`;window.scrollTo(0,0)}
 function saves(){const s=saved(),k=Object.keys(s);$('#m').innerHTML=k.length?`<div class="row"><button class="btn p" id="fc">\ud83c\udccf Karteikarten lernen (${k.length})</button></div>`+k.map(w=>`<div class="card"><div class="sw"><div><b>${esc(w)}</b>${s[w].g?`<div class="meta">${esc(s[w].g)}</div>`:''}${s[w].de?`<div>${esc(s[w].de)}</div>`:''}<div>${esc(s[w].en||'')}</div><div class="ar">${esc(s[w].ar||'')}</div></div><div><button class="btn" data-sp2="${esc(w)}">🔊</button> <button class="btn" data-del="${esc(w)}">✕</button></div></div></div>`).join(''):'<p class="meta">Tippe in einem Artikel auf ein Wort, um es zu übersetzen und zu speichern.</p>'}
 function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;const p=[...Array(n+1).keys()];for(let i=1;i<=m;i++){let pv=p[0];p[0]=i;for(let j=1;j<=n;j++){const t=p[j];p[j]=Math.min(p[j]+1,p[j-1]+1,pv+(a[i-1]!==b[j-1]));pv=t}}return p[n]}
@@ -204,5 +208,3 @@ if('speechSynthesis'in window)speechSynthesis.getVoices();
 fetch('data.json?v='+Date.now()).then(r=>r.json()).then(d=>{DATA=d.items;setN();route()}).catch(()=>$('#m').innerHTML='<p>Fehler beim Laden.</p>');
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
-
-
