@@ -30,7 +30,11 @@ body.dark .tr{background:#2a2413;color:#e8eaf0}
 .sw{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
 #pop b.w{font-size:1.3rem}#pop b.g{font-size:1.15rem;color:var(--acc)}
 .tabs{display:flex;gap:6px;margin:8px 0}.tb,.fb{border:1px solid var(--bd);background:var(--card);color:var(--ink);border-radius:999px;padding:5px 14px;font-size:.9rem;cursor:pointer;white-space:nowrap}.tb.on,.fb.on{background:var(--navy);color:#fff}
-.frow{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px}
+.frow{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;align-items:center}
+.flab{flex:0 0 auto;font-size:.68rem;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding-right:2px}
+.badge{display:inline-block;font-size:.66rem;font-weight:700;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px;white-space:nowrap}
+.b-pay{background:#fde68a;color:#7a4b00}body.dark .b-pay{background:#5a3d00;color:#ffe9a8}
+.b-free{background:#dcfce7;color:#166534}body.dark .b-free{background:#14351f;color:#a7f3c9}
 .pane{min-height:40px;font-size:1.05rem}.pane[hidden]{display:none}
 .syn{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;font-size:1.1rem}.syn span{background:var(--hl);border-radius:999px;padding:2px 12px}
 .conj{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.92rem;margin-top:4px}.conj span{white-space:nowrap}
@@ -71,13 +75,15 @@ footer{text-align:center;color:var(--mut);font-size:.78rem;padding:16px}
  <button class="shbtn q" id="shclose">✕ Schließen</button>
 </div></div>
 <div id="toast"></div>
-<footer><div id="st"></div>Quellen: tagesschau.de (ARD-aktuell, inkl. Regionales: NDR, WDR, MDR, rbb, hessenschau, SWR, SR) mit Volltext; DER SPIEGEL, Süddeutsche Zeitung und FAZ.NET über ihre RSS-Feeds mit Überschrift und Vorspann, Volltext nur beim Original. Synonyme: OpenThesaurus, Grammatik: Wiktionary, Übersetzungen automatisch (MyMemory), können falsch sein. Gespeicherte Wörter bleiben nur auf diesem Gerät.</footer>
+<footer><div id="st"></div>Quellen: tagesschau.de (ARD) mit Volltext; DW, DER SPIEGEL, SZ, FAZ, DIE ZEIT, taz, Handelsblatt, Tagesspiegel, stern, heise, Golem (Deutschland); ORF, Der Standard, Die Presse, Kurier, Kleine Zeitung (Österreich); NZZ, SRF, watson, Blick (Schweiz); Luxemburger Wort (Luxemburg); BRF (Belgien) – jeweils über die RSS-Feeds der Verlage, mit Überschrift und Vorspann, Volltext nur beim Original. „Plus“ = die Quelle kennzeichnet den Artikel im Feed als Abo-Inhalt, „frei“ = öffentlich-rechtliches Angebot. Fehlt ein Hinweis, sagt der Feed es nicht – dann keine Angabe. Themen sind aus Ressort und Stichwörtern geschätzt. Synonyme: OpenThesaurus, Grammatik: Wiktionary, Übersetzungen automatisch (MyMemory), können falsch sein. Gespeicherte Wörter bleiben nur auf diesem Gerät.</footer>
 <script>
 const $=s=>document.querySelector(s);
 const ls={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let DATA=[],cur=null,tab=1,fp='';
+let DATA=[],cur=null,tab=1,fp='',ft='';
 const prov=u=>{try{const h=new URL(u).hostname.replace(/^www\d*\./,'');
- return({'tagesschau.de':'Tagesschau','ndr.de':'NDR','wdr.de':'WDR','mdr.de':'MDR','rbb24.de':'rbb','hessenschau.de':'hessenschau','swr.de':'SWR','sr.de':'SR','br.de':'BR','sportschau.de':'Sportschau','spiegel.de':'Spiegel','sueddeutsche.de':'SZ','faz.net':'FAZ'})[h]||h.replace(/\.(de|com|net|org)$/,'')}catch(e){return'Tagesschau'}};
+ return({'tagesschau.de':'Tagesschau','ndr.de':'Tagesschau','wdr.de':'Tagesschau','mdr.de':'Tagesschau','rbb24.de':'Tagesschau','hessenschau.de':'Tagesschau','swr.de':'Tagesschau','sr.de':'Tagesschau','br.de':'Tagesschau','sportschau.de':'Tagesschau','dw.com':'DW','spiegel.de':'Spiegel','sueddeutsche.de':'SZ','faz.net':'FAZ','zeit.de':'Zeit','taz.de':'taz','handelsblatt.com':'Handelsblatt','tagesspiegel.de':'Tagesspiegel','stern.de':'stern','heise.de':'heise','golem.de':'Golem','orf.at':'ORF','derstandard.at':'Standard','diepresse.com':'Presse','kurier.at':'Kurier','kleinezeitung.at':'Kleine Zeitung','nzz.ch':'NZZ','srf.ch':'SRF','watson.ch':'watson','blick.ch':'Blick','wort.lu':'Luxemburger Wort','brf.be':'BRF'})[h]||h.replace(/\.(de|com|net|org)$/,'')}catch(e){return'Tagesschau'}};
+const srcof=o=>o.source||prov(o.url);
+const badge=o=>o.paid==='paid'?'<span class="badge b-pay">Plus</span>':o.paid==='free'?'<span class="badge b-free">frei</span>':'';
 const q=s=>(s||'').replace(/[\u201e\u201c\u201d\u00ab\u00bb]/g,'"').replace(/[\u201a\u2018\u2019\u2039\u203a]/g,"'");
 const esc=s=>q(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const mem={};
@@ -90,18 +96,23 @@ function setN(){$('#n').textContent=Object.keys(saved()).length}
 function when(s){try{return new Date(s).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})}catch(e){return s}}
 function words(t){return esc(t).replace(/(&[a-z]+;)|([A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß\-]*)/g,(m,e,w)=>e?m:`<span class="wd">${w}</span>`)}
 function list(){cur=null;
- const counts={};DATA.forEach(o=>{const p=prov(o.url);counts[p]=(counts[p]||0)+1});
+ const counts={},tcounts={};
+ DATA.forEach(o=>{const p=srcof(o);counts[p]=(counts[p]||0)+1;const k=o.topic||'Sonstiges';tcounts[k]=(tcounts[k]||0)+1});
  if(fp&&!counts[fp])fp='';
+ if(ft&&!tcounts[ft])ft='';
  const ps=Object.keys(counts).sort((a,b)=>a==='Tagesschau'?-1:b==='Tagesschau'?1:counts[b]-counts[a]||a.localeCompare(b));
- const items=DATA.map((o,i)=>({o,i})).filter(x=>!fp||prov(x.o.url)===fp);
+ const ths=Object.keys(tcounts).sort((a,b)=>tcounts[b]-tcounts[a]||a.localeCompare(b));
+ const items=DATA.map((o,i)=>({o,i})).filter(x=>(!fp||srcof(x.o)===fp)&&(!ft||(x.o.topic||'Sonstiges')===ft));
  const st=$('#st');if(st){const ts=DATA.map(o=>new Date(o.time).getTime()).filter(t=>!isNaN(t));st.textContent=ts.length?'Stand: '+when(new Date(Math.max(...ts)).toISOString()):' '}
- $('#m').innerHTML=(DATA.length?`<div class="frow"><button class="fb${fp?'':' on'}" data-f="">Alle (${DATA.length})</button>${ps.map(p=>`<button class="fb${fp===p?' on':''}" data-f="${esc(p)}">${esc(p)} (${counts[p]})</button>`).join('')}</div>`:'')+
- (items.map(x=>`<a class="card" href="#/${x.i}"><div class="top">${esc(x.o.topline||x.o.ressort||'')}</div><div class="ttl">${esc(x.o.title)}</div><div class="meta">${esc(prov(x.o.url))}${x.o.teaser?" · Vorschau":""} · ${when(x.o.time)}</div></a>`).join('')||(DATA.length?'<p class="meta">Keine Artikel von dieser Quelle.</p>':'<p>Lädt …</p>'))}
+ $('#m').innerHTML=(DATA.length?`<div class="frow"><span class="flab">Thema</span><button class="fb${ft?'':' on'}" data-th="">Alle (${DATA.length})</button>${ths.map(t=>`<button class="fb${ft===t?' on':''}" data-th="${esc(t)}">${esc(t)} (${tcounts[t]})</button>`).join('')}</div><div class="frow"><span class="flab">Quelle</span><button class="fb${fp?'':' on'}" data-f="">Alle</button>${ps.map(p=>`<button class="fb${fp===p?' on':''}" data-f="${esc(p)}">${esc(p)} (${counts[p]})</button>`).join('')}</div>`:'')+
+ (items.map(x=>`<a class="card" href="#/${x.i}"><div class="top">${esc(x.o.topline||x.o.topic||x.o.ressort||'')}</div><div class="ttl">${esc(x.o.title)}${badge(x.o)}</div><div class="meta">${esc(srcof(x.o))}${x.o.teaser?" · Vorschau":""} · ${when(x.o.time)}</div></a>`).join('')||(DATA.length?'<p class="meta">Keine Artikel für diesen Filter.</p>':'<p>Lädt …</p>'))
+ document.querySelectorAll('.frow').forEach(r=>{const a=r.querySelector('.fb.on');if(a)r.scrollLeft=Math.max(0,a.offsetLeft-44)})}
 function art(i){const o=DATA[i];if(!o)return list();cur=o;
- const ps=o.text.split('\n').filter(Boolean);
- $('#m').innerHTML=`<div class="card art"><a class="btn" href="#/">← Zurück</a><div class="top" style="margin-top:8px">${esc(o.topline||'')}</div><h2>${words(o.title)}</h2><div class="meta">${esc(prov(o.url))} · ${when(o.time)}</div>
+ const ps=(o.text||'').split('\n').filter(Boolean);
+ $('#m').innerHTML=`<div class="card art"><a class="btn" href="#/">← Zurück</a><div class="top" style="margin-top:8px">${esc(o.topline||o.topic||'')}</div><h2>${words(o.title)}${badge(o)}</h2><div class="meta">${esc(srcof(o))}${o.topic?' · '+esc(o.topic):''} · ${when(o.time)}</div>
  <div class="row"><button class="btn" data-sp="-1">🔊 Alles vorlesen</button><a class="btn p" href="${esc(o.url)}" target="_blank" rel="noopener">Original</a></div>
- ${o.teaser?`<div class="note">Vorschau von ${esc(prov(o.url))}. Den ganzen Artikel gibt es nur beim Original: <a href="${esc(o.url)}" target="_blank" rel="noopener">bei ${esc(prov(o.url))} weiterlesen</a></div>`:""}
+ ${o.paid==='paid'?`<div class="note">Bezahlartikel: ${esc(srcof(o))} kennzeichnet ihn als Abo-Inhalt (Plus). Ohne Abo ist oft nur der Anfang lesbar.</div>`:""}
+ ${o.teaser?`<div class="note">Vorschau von ${esc(srcof(o))}. Den ganzen Artikel gibt es nur beim Original: <a href="${esc(o.url)}" target="_blank" rel="noopener">bei ${esc(srcof(o))} weiterlesen</a></div>`:""}
  ${ps.map((p,j)=>p.startsWith('## ')?`<h3>${words(p.slice(3))}</h3>`:`<div data-p="${j}"><p>${words(p)}</p><div class="row"><button class="btn" data-sp="${j}">🔊</button><button class="btn" data-tp="${j}">Übersetzen EN/AR</button></div></div>`).join('')}</div>`;window.scrollTo(0,0)}
 function saves(){const s=saved(),k=Object.keys(s);$('#m').innerHTML=k.length?`<div class="row"><button class="btn p" id="fc">\ud83c\udccf Karteikarten lernen (${k.length})</button></div>`+k.map(w=>`<div class="card"><div class="sw"><div><b>${esc(w)}</b>${s[w].g?`<div class="meta">${esc(s[w].g)}</div>`:''}${s[w].de?`<div>${esc(s[w].de)}</div>`:''}<div>${esc(s[w].en||'')}</div><div class="ar">${esc(s[w].ar||'')}</div></div><div><button class="btn" data-sp2="${esc(w)}">🔊</button> <button class="btn" data-del="${esc(w)}">✕</button></div></div></div>`).join(''):'<p class="meta">Tippe in einem Artikel auf ein Wort, um es zu übersetzen und zu speichern.</p>'}
 function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;const p=[...Array(n+1).keys()];for(let i=1;i<=m;i++){let pv=p[0];p[0]=i;for(let j=1;j<=n;j++){const t=p[j];p[j]=Math.min(p[j]+1,p[j-1]+1,pv+(a[i-1]!==b[j-1]));pv=t}}return p[n]}
@@ -211,6 +222,7 @@ async function pop(w){const p=$('#pop');p.style.display='block';const box=p.firs
 document.addEventListener('click',e=>{const t=e.target;if(t.classList&&t.classList.contains('tb')){document.querySelectorAll('#pop .tb').forEach(x=>x.classList.toggle('on',x===t));['de','en','ar'].forEach(k=>$('#p'+k).hidden=k!==t.dataset.t)}});
 document.addEventListener('click',async e=>{const t=e.target;
  if(t.classList.contains('wd')){document.querySelectorAll('.wd.sel').forEach(x=>x.classList.remove('sel'));t.classList.add('sel');pop(t.textContent);return}
+ if(t.dataset.th!==undefined){ft=t.dataset.th;list();return}
  if(t.dataset.f!==undefined){fp=t.dataset.f;list();return}
  if(t.dataset.sp!==undefined){const ps=cur.text.split('\n').filter(x=>x&&!x.startsWith('## '));speak(t.dataset.sp==='-1'?cur.title+'. '+ps.join(' '):cur.text.split('\n')[+t.dataset.sp])}
  if(t.id==='fc'){fcStart();return}
